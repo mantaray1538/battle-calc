@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BATTLE CALC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ============================================
+     🎨 COLOR VARIABLES — edit here to retheme
+     ============================================ */
+  :root {
+    --bg-page:          #f0ece4;
+    --bg-calc:          #ffffff;
+    --bg-display:       #e8e4dc;
+    --bg-btn-num:       #f5f3ef;
+    --bg-btn-op:        #e0dbd2;
+    --bg-btn-eq:        #2c2c2c;
+    --bg-btn-clear:     #d4d0c8;
+    --bg-btn-zero:      #f5f3ef;
+
+    --border-outer:     #2c2c2c;
+    --border-inner:     #aaa89f;
+    --border-display:   #2c2c2c;
+
+    --text-display:     #1a1a1a;
+    --text-expr:        #555450;
+    --text-btn-num:     #1a1a1a;
+    --text-btn-op:      #1a1a1a;
+    --text-btn-eq:      #ffffff;
+    --text-btn-clear:   #1a1a1a;
+    --text-title:       #1a1a1a;
+
+    --shadow-btn:       #2c2c2c;
+    --shadow-calc:      #2c2c2c;
+
+    --damage-critical:  #cc2200;
+    --damage-normal:    #1a1a1a;
+    --damage-hit:       #444444;
+
+    --pixel-size:       3px;
+    --btn-radius:       0px;
+    --calc-radius:      0px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-page);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Dot pattern background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, #c8c4bc 1px, transparent 1px);
+    background-size: 16px 16px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .calc-wrapper {
+    position: relative;
+    z-index: 1;
+  }
+
+  .calc-title {
+    text-align: center;
+    font-size: 9px;
+    color: var(--text-title);
+    letter-spacing: 4px;
+    margin-bottom: 10px;
+    opacity: 0.6;
+  }
+
+  .calculator {
+    background: var(--bg-calc);
+    border: var(--pixel-size) solid var(--border-outer);
+    border-radius: var(--calc-radius);
+    padding: 18px;
+    width: 320px;
+    box-shadow:
+      6px 6px 0 0 var(--shadow-calc),
+      9px 9px 0 0 rgba(0,0,0,0.15);
+    position: relative;
+    transition: transform 0.05s;
+    image-rendering: pixelated;
+  }
+
+  /* Pixel corner decorations */
+  .calculator::before,
+  .calculator::after {
+    content: '';
+    position: absolute;
+    width: 8px; height: 8px;
+    background: var(--border-outer);
+  }
+  .calculator::before { top: -3px; right: -3px; }
+  .calculator::after  { bottom: -3px; left: -3px; }
+
+  /* ---- Display ---- */
+  .display-wrap {
+    background: var(--bg-display);
+    border: var(--pixel-size) solid var(--border-display);
+    padding: 10px 12px 8px;
+    margin-bottom: 14px;
+    position: relative;
+    min-height: 88px;
+    box-shadow: inset 2px 2px 0 rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+
+  .display-scanline {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 3px,
+      rgba(0,0,0,0.03) 3px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+  }
+
+  .display-label {
+    font-size: 6px;
+    color: var(--text-expr);
+    letter-spacing: 2px;
+    opacity: 0.5;
+    margin-bottom: 4px;
+  }
+
+  #expression {
+    font-size: 7px;
+    color: var(--text-expr);
+    min-height: 14px;
+    text-align: right;
+    word-break: break-all;
+    line-height: 1.6;
+    margin-bottom: 4px;
+  }
+
+  #display {
+    font-size: 26px;
+    color: var(--text-display);
+    text-align: right;
+    line-height: 1;
+    word-break: break-all;
+    transition: color 0.1s;
+  }
+
+  /* HP bar */
+  .hp-bar-wrap {
+    margin-top: 8px;
+    border: 2px solid var(--border-outer);
+    height: 10px;
+    background: #ccc;
+    position: relative;
+    overflow: hidden;
+  }
+  .hp-bar {
+    height: 100%;
+    background: var(--border-outer);
+    transition: width 0.4s steps(10, end);
+    image-rendering: pixelated;
+  }
+  .hp-label {
+    font-size: 6px;
+    color: var(--text-expr);
+    letter-spacing: 1px;
+    margin-top: 3px;
+    opacity: 0.5;
+  }
+
+  /* ---- Buttons grid ---- */
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  button {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--text-btn-num);
+    background: var(--bg-btn-num);
+    border: var(--pixel-size) solid var(--border-outer);
+    border-radius: var(--btn-radius);
+    padding: 14px 0;
+    cursor: pointer;
+    position: relative;
+    box-shadow: 3px 3px 0 0 var(--shadow-btn);
+    transition: box-shadow 0.05s, transform 0.05s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+    image-rendering: pixelated;
+  }
+
+  button:active,
+  button.pressed {
+    box-shadow: 1px 1px 0 0 var(--shadow-btn);
+    transform: translate(2px, 2px);
+  }
+
+  button.op {
+    background: var(--bg-btn-op);
+    color: var(--text-btn-op);
+    font-size: 14px;
+  }
+
+  button.eq {
+    background: var(--bg-btn-eq);
+    color: var(--text-btn-eq);
+    grid-column: span 2;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  button.clear {
+    background: var(--bg-btn-clear);
+    color: var(--text-btn-clear);
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  button.zero {
+    grid-column: span 2;
+  }
+
+  /* ---- HIT SHAKE ANIMATION ---- */
+  @keyframes shake-hard {
+    0%   { transform: translate(0, 0)   rotate(0deg); }
+    10%  { transform: translate(-4px,-3px) rotate(-2deg); }
+    20%  { transform: translate(5px, 2px)  rotate(1deg); }
+    30%  { transform: translate(-3px, 4px) rotate(-1deg); }
+    40%  { transform: translate(4px,-2px)  rotate(2deg); }
+    50%  { transform: translate(-5px, 1px) rotate(-2deg); }
+    60%  { transform: translate(3px, 3px)  rotate(1deg); }
+    70%  { transform: translate(-2px,-4px) rotate(-1deg); }
+    80%  { transform: translate(4px, 2px)  rotate(0deg); }
+    90%  { transform: translate(-2px,-1px) rotate(1deg); }
+    100% { transform: translate(0, 0)   rotate(0deg); }
+  }
+
+  @keyframes shake-light {
+    0%   { transform: translate(0,0); }
+    20%  { transform: translate(-2px,-1px); }
+    40%  { transform: translate(2px,1px); }
+    60%  { transform: translate(-1px,2px); }
+    80%  { transform: translate(1px,-1px); }
+    100% { transform: translate(0,0); }
+  }
+
+  .calc-shake-hard {
+    animation: shake-hard 0.35s steps(1, end);
+  }
+
+  .calc-shake-light {
+    animation: shake-light 0.12s steps(1, end);
+  }
+
+  /* ---- DAMAGE NUMBERS ---- */
+  .damage-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    overflow: hidden;
+  }
+
+  @keyframes damage-rise {
+    0%   { transform: translate(-50%, 0)    scale(1.4); opacity: 1; }
+    20%  { transform: translate(-50%, -10px) scale(1.2); opacity: 1; }
+    60%  { transform: translate(-50%, -40px) scale(1);   opacity: 1; }
+    100% { transform: translate(-50%, -70px) scale(0.8); opacity: 0; }
+  }
+
+  @keyframes damage-critical {
+    0%   { transform: translate(-50%, 0)    scale(2.2) rotate(-5deg); opacity: 1; }
+    15%  { transform: translate(-50%, -5px) scale(1.8) rotate(3deg);  opacity: 1; }
+    50%  { transform: translate(-50%, -30px) scale(1.4) rotate(-2deg); opacity: 1; }
+    100% { transform: translate(-50%, -80px) scale(1);  opacity: 0; }
+  }
+
+  .damage-num {
+    position: fixed;
+    font-family: 'Press Start 2P', monospace;
+    pointer-events: none;
+    white-space: nowrap;
+    image-rendering: pixelated;
+  }
+
+  .damage-num.normal {
+    font-size: 16px;
+    color: var(--damage-normal);
+    text-shadow:
+      2px 0 0 #fff,
+     -2px 0 0 #fff,
+      0 2px 0 #fff,
+      0 -2px 0 #fff,
+      2px 2px 0 #fff,
+     -2px -2px 0 #fff;
+    animation: damage-rise 0.9s steps(12, end) forwards;
+  }
+
+  .damage-num.critical {
+    font-size: 22px;
+    color: var(--damage-critical);
+    text-shadow:
+      2px 0 0 #fff,
+     -2px 0 0 #fff,
+      0 2px 0 #fff,
+      0 -2px 0 #fff,
+      3px 3px 0 rgba(0,0,0,0.3);
+    animation: damage-critical 1.1s steps(14, end) forwards;
+  }
+
+  .damage-num.miss {
+    font-size: 12px;
+    color: var(--damage-hit);
+    animation: damage-rise 0.7s steps(10, end) forwards;
+  }
+
+  /* ---- FLASH EFFECT ---- */
+  @keyframes display-flash {
+    0%   { background: #2c2c2c; }
+    30%  { background: #888; }
+    100% { background: var(--bg-display); }
+  }
+
+  .display-wrap.hit-flash {
+    animation: display-flash 0.25s steps(5, end) forwards;
+  }
+
+  /* HIT spark overlay */
+  @keyframes spark-fade {
+    0%   { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(2.5); }
+  }
+
+  .hit-spark {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9998;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    color: #2c2c2c;
+    animation: spark-fade 0.3s steps(5, end) forwards;
+  }
+
+  /* Combo counter */
+  .combo-display {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--text-title);
+    text-align: right;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .combo-display.show { opacity: 1; }
+  .combo-count { font-size: 22px; display: block; }
+
+  /* Pixel decoration corners on display */
+  .display-wrap::before {
+    content: '■';
+    position: absolute;
+    top: 4px; left: 5px;
+    font-size: 5px;
+    color: var(--border-inner);
+    opacity: 0.5;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+  }
+
+  .mode-tag {
+    font-size: 6px;
+    color: var(--text-expr);
+    opacity: 0.45;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div class="damage-container" id="damageContainer"></div>
+
+<div class="combo-display" id="comboDisplay">
+  <span class="combo-count" id="comboCount">0</span>
+  <span>HITS</span>
+</div>
+
+<div class="calc-wrapper">
+  <div class="calc-title">◆ BATTLE CALC v1.0 ◆</div>
+  <div class="calculator" id="calculator">
+
+    <div class="display-wrap" id="displayWrap">
+      <div class="display-scanline"></div>
+      <div class="status-row">
+        <div class="display-label">DISPLAY</div>
+        <div class="mode-tag" id="modeTag">READY</div>
+      </div>
+      <div id="expression"></div>
+      <div id="display">0</div>
+      <div class="hp-bar-wrap">
+        <div class="hp-bar" id="hpBar" style="width:100%"></div>
+      </div>
+      <div class="hp-label">HP ▸ <span id="hpText">100</span> / 100</div>
+    </div>
+
+    <div class="buttons">
+      <button class="clear" onclick="calcAction('clear')" data-label="AC">AC</button>
+      <button class="op"    onclick="calcAction('+/-')" data-label="+/-">+/-</button>
+      <button class="op"    onclick="calcAction('%')" data-label="%">%</button>
+      <button class="op"    onclick="calcAction('÷')" data-label="÷">÷</button>
+
+      <button onclick="calcAction('7')" data-label="7">7</button>
+      <button onclick="calcAction('8')" data-label="8">8</button>
+      <button onclick="calcAction('9')" data-label="9">9</button>
+      <button class="op" onclick="calcAction('×')" data-label="×">×</button>
+
+      <button onclick="calcAction('4')" data-label="4">4</button>
+      <button onclick="calcAction('5')" data-label="5">5</button>
+      <button onclick="calcAction('6')" data-label="6">6</button>
+      <button class="op" onclick="calcAction('−')" data-label="−">−</button>
+
+      <button onclick="calcAction('1')" data-label="1">1</button>
+      <button onclick="calcAction('2')" data-label="2">2</button>
+      <button onclick="calcAction('3')" data-label="3">3</button>
+      <button class="op" onclick="calcAction('+')" data-label="+">+</button>
+
+      <button class="zero" onclick="calcAction('0')" data-label="0">0</button>
+      <button onclick="calcAction('.')" data-label=".">.</button>
+      <button class="eq" onclick="calcAction('=')" data-label="=">=</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const calc = document.getElementById('calculator');
+  const displayEl = document.getElementById('display');
+  const exprEl = document.getElementById('expression');
+  const hpBar = document.getElementById('hpBar');
+  const hpText = document.getElementById('hpText');
+  const modeTag = document.getElementById('modeTag');
+  const comboDisplay = document.getElementById('comboDisplay');
+  const comboCount = document.getElementById('comboCount');
+  const damageContainer = document.getElementById('damageContainer');
+
+  let current = '0';
+  let expression = '';
+  let operator = null;
+  let prevValue = null;
+  let freshCalc = false;
+  let hp = 100;
+  let combo = 0;
+  let comboTimer = null;
+
+  function updateDisplay(val) {
+    let s = String(val);
+    if (s.length > 12) s = parseFloat(parseFloat(s).toPrecision(9)).toString();
+    displayEl.textContent = s;
+  }
+
+  function calcAction(val) {
+    shakeCalcLight();
+    spawnHitSpark();
+
+    if ('0123456789'.includes(val)) {
+      if (freshCalc) { current = val; freshCalc = false; }
+      else current = (current === '0') ? val : (current.length < 12 ? current + val : current);
+      operator && (modeTag.textContent = 'INPUT');
+    } else if (val === '.') {
+      if (freshCalc) { current = '0.'; freshCalc = false; }
+      else if (!current.includes('.')) current += '.';
+    } else if (val === 'clear') {
+      current = '0'; expression = ''; operator = null; prevValue = null; freshCalc = false;
+      hp = 100; updateHp(100);
+      modeTag.textContent = 'READY';
+      resetCombo();
+    } else if (val === '+/-') {
+      current = String(-parseFloat(current));
+    } else if (val === '%') {
+      current = String(parseFloat(current) / 100);
+    } else if (['+','−','×','÷'].includes(val)) {
+      if (operator && !freshCalc) doCalc(false);
+      prevValue = parseFloat(current);
+      operator = val;
+      expression = current + ' ' + val;
+      exprEl.textContent = expression;
+      freshCalc = true;
+      modeTag.textContent = 'COMBO';
+      incrementCombo();
+    } else if (val === '=') {
+      if (operator) {
+        const dmg = doCalc(true);
+        dealDamage(dmg);
+        modeTag.textContent = 'HIT!';
+        setTimeout(() => modeTag.textContent = 'READY', 800);
+      }
+      return;
+    }
+
+    updateDisplay(current);
+  }
+
+  function doCalc(isFinal) {
+    const a = prevValue;
+    const b = parseFloat(current);
+    let result;
+    switch (operator) {
+      case '+': result = a + b; break;
+      case '−': result = a - b; break;
+      case '×': result = a * b; break;
+      case '÷': result = b !== 0 ? a / b : 'ERR'; break;
+    }
+
+    if (isFinal) {
+      const disp = result === 'ERR' ? 'ERR' : parseFloat(result.toPrecision(12));
+      exprEl.textContent = prevValue + ' ' + operator + ' ' + current + ' =';
+      current = String(disp);
+      updateDisplay(disp);
+      operator = null; prevValue = null; freshCalc = true;
+      expression = '';
+      return Math.abs(result === 'ERR' ? 9999 : result);
+    } else {
+      prevValue = result;
+      current = String(parseFloat(result.toPrecision(12)));
+      expression = current + ' ' + operator;
+      exprEl.textContent = expression;
+      freshCalc = true;
+      return 0;
+    }
+  }
+
+  function dealDamage(rawDmg) {
+    const dmg = Math.min(rawDmg, 9999);
+    const isCritical = dmg > 500 || combo >= 4;
+
+    shakeCalcHard();
+    flashDisplay();
+    resetCombo();
+
+    const reduction = isCritical ? Math.min(50, dmg / 30) : Math.min(25, dmg / 50);
+    hp = Math.max(0, hp - reduction);
+    updateHp(hp);
+
+    spawnDamageNumber(dmg, isCritical ? 'critical' : (dmg === 0 ? 'miss' : 'normal'));
+  }
+
+  function updateHp(val) {
+    const pct = Math.max(0, Math.min(100, val));
+    hpBar.style.width = pct + '%';
+    hpText.textContent = Math.round(pct);
+    if (pct < 30) hpBar.style.background = '#cc2200';
+    else if (pct < 60) hpBar.style.background = '#888';
+    else hpBar.style.background = 'var(--border-outer)';
+  }
+
+  function spawnDamageNumber(dmg, type) {
+    const rect = calc.getBoundingClientRect();
+    const x = rect.left + rect.width / 2 + (Math.random() - 0.5) * 80;
+    const y = rect.top + rect.height * 0.3 + (Math.random() - 0.5) * 30;
+
+    const el = document.createElement('div');
+    el.className = 'damage-num ' + type;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+
+    if (type === 'miss') {
+      el.textContent = 'MISS';
+    } else if (type === 'critical') {
+      el.textContent = '★' + formatNum(dmg) + '!!';
+    } else {
+      el.textContent = formatNum(dmg);
+    }
+
+    damageContainer.appendChild(el);
+    setTimeout(() => el.remove(), 1200);
+  }
+
+  function formatNum(n) {
+    if (n > 9999) return '9999+';
+    if (n !== Math.floor(n)) return n.toFixed(2);
+    return Math.round(n).toString();
+  }
+
+  function spawnHitSpark() {
+    const btns = document.querySelectorAll('button');
+    const pressed = document.querySelector('button:active') || btns[Math.floor(Math.random() * btns.length)];
+    const rect = (pressed || calc).getBoundingClientRect();
+    const sparks = ['★','✦','◆','×','·'];
+    const el = document.createElement('div');
+    el.className = 'hit-spark';
+    el.style.left = (rect.left + rect.width/2 + (Math.random()-0.5)*20) + 'px';
+    el.style.top  = (rect.top  + (Math.random()-0.5)*10) + 'px';
+    el.textContent = sparks[Math.floor(Math.random() * sparks.length)];
+    damageContainer.appendChild(el);
+    setTimeout(() => el.remove(), 350);
+  }
+
+  function shakeCalcLight() {
+    calc.classList.remove('calc-shake-light', 'calc-shake-hard');
+    void calc.offsetWidth;
+    calc.classList.add('calc-shake-light');
+    calc.addEventListener('animationend', () => calc.classList.remove('calc-shake-light'), { once: true });
+  }
+
+  function shakeCalcHard() {
+    calc.classList.remove('calc-shake-light', 'calc-shake-hard');
+    void calc.offsetWidth;
+    calc.classList.add('calc-shake-hard');
+    calc.addEventListener('animationend', () => calc.classList.remove('calc-shake-hard'), { once: true });
+  }
+
+  function flashDisplay() {
+    const dw = document.getElementById('displayWrap');
+    dw.classList.remove('hit-flash');
+    void dw.offsetWidth;
+    dw.classList.add('hit-flash');
+    dw.addEventListener('animationend', () => dw.classList.remove('hit-flash'), { once: true });
+  }
+
+  function incrementCombo() {
+    combo++;
+    comboCount.textContent = combo;
+    comboDisplay.classList.add('show');
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(resetCombo, 2500);
+  }
+
+  function resetCombo() {
+    combo = 0;
+    comboDisplay.classList.remove('show');
+    clearTimeout(comboTimer);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const map = {
+      '0':'0','1':'1','2':'2','3':'3','4':'4',
+      '5':'5','6':'6','7':'7','8':'8','9':'9',
+      '.':'.', 'Enter':'=', 'Escape':'clear',
+      '+':'+', '-':'−', '*':'×', '/':'÷', '%':'%'
+    };
+    if (map[e.key]) calcAction(map[e.key]);
+  });
+</script>
+</body>
+</html>
